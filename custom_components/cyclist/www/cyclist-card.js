@@ -84,10 +84,10 @@ class CyclistCard extends HTMLElement {
     return this._isoFromDate(dt);
   }
 
-  // Cyclist stores only the latest period start, so it is derived from the
-  // cycle day sensor. Later cycles are projected with the configured cycle
-  // length, and the fertile window uses Cyclist's calendar method (cycle
-  // days L-18 to L-11).
+  // Logged starts come from the period_starts attribute. Later cycles are
+  // projected with the cycle length the integration uses (fixed or learned),
+  // and the fertile window uses Cyclist's calendar method (cycle days L-18
+  // to L-11).
   _buildModel() {
     const stateObj = this._hass?.states?.[this._config.entity];
     const attrs = stateObj?.attributes || {};
@@ -95,12 +95,16 @@ class CyclistCard extends HTMLElement {
     const cycleDay = Number(stateObj?.state);
     const cycleLength = Math.max(1, Number(attrs.cycle_length || 28));
     const periodDuration = Math.max(1, Math.min(14, Number(attrs.period_duration || 5)));
+    const starts = Array.isArray(attrs.period_starts) ? attrs.period_starts.map((x) => this._normalizeISO(x)).filter(Boolean) : [];
     const lastStart = Number.isFinite(cycleDay) && cycleDay >= 1 ? this._addDays(todayIso, -(cycleDay - 1)) : null;
-    const confirmedSet = new Set(lastStart ? [lastStart] : []);
+    const confirmedSet = new Set(starts);
     const predicted = lastStart ? this._addDays(lastStart, cycleLength) : null;
     const periodSet = new Set();
     const predictedSet = new Set();
     const fertileSet = new Set();
+    for (const start of starts) {
+      for (let d = 0; d < periodDuration; d++) periodSet.add(this._addDays(start, d));
+    }
     if (lastStart) {
       for (let k = 0; k <= 3; k++) {
         const start = this._addDays(lastStart, k * cycleLength);
@@ -271,17 +275,18 @@ class CyclistCard extends HTMLElement {
       const active = model.confirmedSet.has(iso);
       const today = iso === model.todayIso;
       const future = this._dayDiff(iso, model.todayIso) > 0;
-      items.push(`<button class="day ${active ? 'active' : ''} ${today ? 'today' : ''}" data-iso="${iso}" ${future || active ? 'disabled' : ''}>${day}</button>`);
+      items.push(`<button class="day ${active ? 'active' : ''} ${today ? 'today' : ''}" data-iso="${iso}" ${future ? 'disabled' : ''}>${day}</button>`);
     }
     return items.join('');
   }
 
-  // Cyclist keeps one period start, so a tap replaces it; there is no undo.
+  // A tap adds a period start, or removes one that is already logged.
   async _setPeriodStart(iso) {
-    if (!window.confirm(`Log period start on ${iso}?`)) return;
+    const remove = this._buildModel().confirmedSet.has(iso);
+    if (!window.confirm(remove ? `Remove the period start on ${iso}?` : `Log period start on ${iso}?`)) return;
     // Send the card entity's own entry so only this person is updated.
     const reg = await this._hass.callWS({ type: 'config/entity_registry/get', entity_id: this._config.entity });
-    await this._hass.callService('cyclist', 'log_period_start', { date: iso, config_entry_id: reg.config_entry_id });
+    await this._hass.callService('cyclist', remove ? 'remove_period_start' : 'log_period_start', { date: iso, config_entry_id: reg.config_entry_id });
   }
 
   _attachHandlers() {
@@ -345,7 +350,7 @@ class CyclistCard extends HTMLElement {
         .day.active { background: #be123c; color: #fff; border-color: #be123c; }
         .day.today { outline: 2px solid rgba(190,24,93,.35); }
         .day.other, .day:disabled { opacity: .3; cursor: default; }
-        .day.active:disabled { opacity: 1; }
+        
       </style>
       <ha-card>
         <div class="wrap">
@@ -378,5 +383,5 @@ window.customCards = window.customCards || [];
 window.customCards.push({
   type: 'cyclist-card',
   name: 'Cyclist Card',
-  description: 'Cycle gauge for a Cyclist entry; tap a day to log a period start.'
+  description: 'Cycle gauge for a Cyclist entry; tap a day to log or remove a period start.'
 });

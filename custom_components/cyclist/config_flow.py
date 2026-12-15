@@ -19,6 +19,9 @@ from .const import (
     CONF_PERIOD_DURATION,
     CONF_LAST_PERIOD_START,
     CONF_GOAL,
+    CONF_CYCLE_LENGTH_MODE,
+    CYCLE_LENGTH_FIXED,
+    CYCLE_LENGTH_LEARNED,
     DEFAULT_CYCLE_LENGTH,
     DEFAULT_PERIOD_DURATION,
     DEFAULT_GOAL,
@@ -38,6 +41,7 @@ def get_user_data_schema(
     last_start: date | str = None,
     goal: str = DEFAULT_GOAL,
     is_options: bool = False,
+    cycle_length_mode: str = CYCLE_LENGTH_FIXED,
 ) -> vol.Schema:
     """Return user data schema."""
     if last_start is None:
@@ -61,7 +65,15 @@ def get_user_data_schema(
             )
         ),
     })
-    
+    if is_options:
+        schema_dict[vol.Required(CONF_CYCLE_LENGTH_MODE, default=cycle_length_mode)] = selector.SelectSelector(
+            selector.SelectSelectorConfig(
+                options=[CYCLE_LENGTH_FIXED, CYCLE_LENGTH_LEARNED],
+                translation_key="cycle_length_mode",
+                mode=selector.SelectSelectorMode.DROPDOWN,
+            )
+        )
+
     return vol.Schema(schema_dict)
 
 class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -134,6 +146,7 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                 last_start=current_start,
                 goal=current_goal,
                 is_options=True,
+                cycle_length_mode=self.config_entry.options.get(CONF_CYCLE_LENGTH_MODE, CYCLE_LENGTH_FIXED),
             ),
             errors=errors,
         )
