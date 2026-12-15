@@ -1,5 +1,6 @@
 """Core cycle math logic."""
 from datetime import date, timedelta
+from typing import Any
 
 from .const import (
     PHASE_MENSTRUATION,
@@ -131,34 +132,23 @@ def get_phase(cycle_day: int, cycle_length: int, period_duration: int) -> str:
     else:
         return PHASE_LUTEAL
 
-def detect_bbt_shift(temperatures: list[float]) -> int | None:
+def detect_bbt_shift(temperatures: list[float | None]) -> int | None:
     """
-    Detect BBT shift using the 3/6 rule.
-    Returns the index (0-based) of the FIRST day of the shift if confirmed.
-    3 consecutive temperatures must be higher than the average of the previous 6.
-    """
-    if len(temperatures) < 9:
-        return None
+    Detect a BBT shift using the 3-over-6 rule.
 
-    # We need at least 6 baseline days + 3 shift days
-    for i in range(6, len(temperatures) - 2):
-        baseline = temperatures[i-6:i]
-        shift = temperatures[i:i+3]
-        
-        # Filter out None values
-        baseline = [t for t in baseline if t is not None]
-        shift = [t for t in shift if t is not None]
-        
-        if len(baseline) < 6 or len(shift) < 3:
-            continue
-            
+    Returns the 0-based index of the first day of the shift. Days without a
+    reading are skipped: the baseline is the six previous recorded readings,
+    and the shift is the next three recorded readings, each higher than the
+    baseline average by at least 0.2 F (readings above 50) or 0.1 C.
+    """
+    recorded = [(i, t) for i, t in enumerate(temperatures) if t is not None]
+    for n in range(6, len(recorded) - 2):
+        baseline = [t for _, t in recorded[n - 6:n]]
+        shift = [t for _, t in recorded[n:n + 3]]
         avg_baseline = sum(baseline) / 6
-        # Shift must be at least 0.2F or 0.11C higher
-        # Since we don't know the unit here, we use a small but significant delta
-        # A common threshold is 0.2F (approx 0.1C)
-        if all(t > avg_baseline + 0.1 for t in shift):
-            return i
-            
+        threshold = 0.2 if avg_baseline > 50 else 0.1
+        if all(t - avg_baseline >= threshold - 1e-9 for t in shift):
+            return recorded[n][0]
     return None
 
 def detect_cm_peak(mucus_types: list[str]) -> int | None:
