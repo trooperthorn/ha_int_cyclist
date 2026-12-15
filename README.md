@@ -61,6 +61,15 @@ When you provide physiological data, Cyclist automatically upgrades from simple 
 
 ## 🛠️ Services
 
+Every service takes an optional `config_entry_id` (shown as **Person** in the UI). It is required when more than one Cyclist entry is set up; without it the call is rejected rather than applied to everyone.
+
+```yaml
+action: cyclist.log_period_start
+data:
+  config_entry_id: <entry id>
+  date: "2026-12-10"
+```
+
 ### `cyclist.log_period_start`
 Mark the start of a period. Accepts an optional `date:` for backdating.
 

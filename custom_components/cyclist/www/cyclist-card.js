@@ -279,7 +279,9 @@ class CyclistCard extends HTMLElement {
   // Cyclist keeps one period start, so a tap replaces it; there is no undo.
   async _setPeriodStart(iso) {
     if (!window.confirm(`Log period start on ${iso}?`)) return;
-    await this._hass.callService('cyclist', 'log_period_start', { date: iso });
+    // Send the card entity's own entry so only this person is updated.
+    const reg = await this._hass.callWS({ type: 'config/entity_registry/get', entity_id: this._config.entity });
+    await this._hass.callService('cyclist', 'log_period_start', { date: iso, config_entry_id: reg.config_entry_id });
   }
 
   _attachHandlers() {

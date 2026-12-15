@@ -2,6 +2,12 @@ log_period_start:
   name: Log Period Start
   description: Mark period start. Defaults to today if date is omitted.
   fields:
+    config_entry_id:
+      name: Person
+      description: "The Cyclist entry to update. Required when more than one is set up."
+      selector:
+        config_entry:
+          integration: cyclist
     date:
       name: Date
       description: "Optional backdated start (YYYY-MM-DD)."
@@ -13,6 +19,12 @@ update_settings:
   name: Update Settings
   description: Update cycle length, period duration, or primary goal.
   fields:
+    config_entry_id:
+      name: Person
+      description: "The Cyclist entry to update. Required when more than one is set up."
+      selector:
+        config_entry:
+          integration: cyclist
     cycle_length:
       name: Cycle Length
       description: "Days between period starts."
@@ -49,6 +61,12 @@ log_symptom:
   name: Log Symptom
   description: Mark a symptom as occurring right now.
   fields:
+    config_entry_id:
+      name: Person
+      description: "The Cyclist entry to update. Required when more than one is set up."
+      selector:
+        config_entry:
+          integration: cyclist
     symptom:
       name: Symptom
       description: "The symptom to log."
@@ -69,6 +87,12 @@ log_bbt:
   name: Log Basal Body Temperature
   description: Record morning basal body temperature.
   fields:
+    config_entry_id:
+      name: Person
+      description: "The Cyclist entry to update. Required when more than one is set up."
+      selector:
+        config_entry:
+          integration: cyclist
     value:
       name: Temperature
       description: "Temperature reading (e.g., 97.5 or 36.5)."
@@ -89,6 +113,12 @@ log_cm:
   name: Log Cervical Mucus
   description: Record cervical mucus consistency.
   fields:
+    config_entry_id:
+      name: Person
+      description: "The Cyclist entry to update. Required when more than one is set up."
+      selector:
+        config_entry:
+          integration: cyclist
     value:
       name: Consistency
       description: "The observed consistency."
@@ -116,6 +146,12 @@ log_lh:
   name: Log LH Test
   description: Record Luteinizing Hormone (ovulation) test result.
   fields:
+    config_entry_id:
+      name: Person
+      description: "The Cyclist entry to update. Required when more than one is set up."
+      selector:
+        config_entry:
+          integration: cyclist
     value:
       name: Result
       description: "The test result."
