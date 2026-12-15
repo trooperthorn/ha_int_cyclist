@@ -55,3 +55,15 @@ async def test_options_save_applies(hass, entry):
 
     data = hass.data[DOMAIN][entry.entry_id]
     assert (data.cycle_length, data.goal) == (33, "avoid")
+
+
+async def test_options_form_shows_configured_length_in_learned_mode(hass, entry):
+    for day in ("2026-10-01", "2026-10-31"):
+        await hass.services.async_call(DOMAIN, "log_period_start", {"date": day}, blocking=True)
+    await hass.services.async_call(DOMAIN, "update_settings", {"cycle_length_mode": "learned"}, blocking=True)
+    assert hass.data[DOMAIN][entry.entry_id].cycle_length != 28
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    defaults = {str(k): k.default() for k in result["data_schema"].schema}
+    assert defaults["cycle_length"] == 28
+    assert defaults["cycle_length_mode"] == "learned"
