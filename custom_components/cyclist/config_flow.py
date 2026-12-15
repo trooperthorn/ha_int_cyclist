@@ -104,7 +104,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         config_entry: config_entries.ConfigEntry,
     ) -> config_entries.OptionsFlow:
         """Create the options flow."""
-        return OptionsFlowHandler(config_entry)
+        return OptionsFlowHandler()
 
 class OptionsFlowHandler(config_entries.OptionsFlow):
     """Handle an options flow for Cyclist."""
@@ -120,19 +120,11 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
             else:
                 return self.async_create_entry(title="", data=user_input)
 
-        # Get current values
-        current_cycle = self.config_entry.options.get(
-            CONF_CYCLE_LENGTH, 
-            self.config_entry.data.get(CONF_CYCLE_LENGTH, DEFAULT_CYCLE_LENGTH)
-        )
-        current_duration = self.config_entry.options.get(
-            CONF_PERIOD_DURATION,
-            self.config_entry.data.get(CONF_PERIOD_DURATION, DEFAULT_PERIOD_DURATION)
-        )
-        current_goal = self.config_entry.options.get(
-            CONF_GOAL,
-            self.config_entry.data.get(CONF_GOAL, DEFAULT_GOAL)
-        )
+        # Show the stored settings, which update_settings may have changed.
+        stored = self.hass.data[DOMAIN][self.config_entry.entry_id]
+        current_cycle = stored.cycle_length
+        current_duration = stored.period_duration
+        current_goal = stored.goal
         current_start = self.config_entry.options.get(
             CONF_LAST_PERIOD_START,
             self.config_entry.data.get(CONF_LAST_PERIOD_START, date.today().isoformat())

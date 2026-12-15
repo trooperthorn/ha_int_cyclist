@@ -60,11 +60,14 @@ class CyclistData:
             hass, STORAGE_VERSION, f"{STORAGE_KEY}_{entry_id}", minor_version=STORAGE_MINOR_VERSION
         )
         self.data: CyclistStorageData | None = None
+        # True when no stored data existed, so settings come from the config entry.
+        self.is_new = False
         self._listeners: list[callable] = []
 
     async def async_load(self) -> None:
         """Load data from storage."""
         data = await self.store.async_load()
+        self.is_new = data is None
         if data is None:
             self.data = {
                 "version": STORAGE_VERSION,
