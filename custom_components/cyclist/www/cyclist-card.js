@@ -149,10 +149,8 @@ class CyclistCard extends HTMLElement {
   }
 
   _stateBg(state) {
-    if (state === 'period') return 'linear-gradient(135deg, rgba(252,231,243,.97), rgba(255,241,246,.95))';
-    if (state === 'fertile') return 'linear-gradient(135deg, rgba(254,252,232,.97), rgba(255,255,255,.95))';
-    if (state === 'pms') return 'linear-gradient(135deg, rgba(255,241,246,.96), rgba(255,250,252,.94))';
-    return 'linear-gradient(135deg, rgba(255,255,255,.98), rgba(255,255,255,.95))';
+    const tint = { period: 'rgba(236,72,153,.14)', fertile: 'rgba(250,204,21,.12)', pms: 'rgba(236,72,153,.07)' }[state] || 'transparent';
+    return `linear-gradient(135deg, ${tint}, transparent), var(--ha-card-background, var(--card-background-color, #fff))`;
   }
 
   _polar(cx, cy, r, deg) {
@@ -187,7 +185,7 @@ class CyclistCard extends HTMLElement {
 
     const baseTicks = model.series.map((_, i) => {
       const angle = -90 + ((i / total) * 360);
-      return `<g transform="translate(${cx} ${cy}) rotate(${angle + 90})"><rect x="-1.3" y="-${(rInner + baseTick).toFixed(1)}" width="2.6" height="${baseTick.toFixed(1)}" rx="1.2" fill="rgba(190,24,93,.22)"></rect></g>`;
+      return `<g transform="translate(${cx} ${cy}) rotate(${angle + 90})"><rect x="-1.3" y="-${(rInner + baseTick).toFixed(1)}" width="2.6" height="${baseTick.toFixed(1)}" rx="1.2" fill="rgba(236,72,153,.38)"></rect></g>`;
     }).join('');
 
     const dayLabels = model.series.map((step, i) => {
@@ -196,7 +194,7 @@ class CyclistCard extends HTMLElement {
       if (!isFirst && !isLast && (step.day % labelStep !== 0)) return '';
       const angle = -90 + ((i / total) * 360);
       const pos = this._polar(cx, cy, 178, angle);
-      return `<text x="${pos.x.toFixed(1)}" y="${pos.y.toFixed(1)}" fill="rgba(131,24,67,.68)" font-size="10" text-anchor="middle" dominant-baseline="middle">${step.day}</text>`;
+      return `<text x="${pos.x.toFixed(1)}" y="${pos.y.toFixed(1)}" class="day-label" font-size="10" text-anchor="middle" dominant-baseline="middle">${step.day}</text>`;
     }).join('');
 
     const confirmedBars = model.series.map((step, i) => {
@@ -228,7 +226,7 @@ class CyclistCard extends HTMLElement {
     if (predictedDt && predictedDt.getFullYear() === this._viewDate.getFullYear() && predictedDt.getMonth() === this._viewDate.getMonth()) {
       const angle = -90 + ((((predictedDt.getDate() - 1) + 0.5) / total) * 360);
       const pos = this._polar(cx, cy, rInner + extraBar + 3, angle);
-      predictedMarker = `<circle cx="${pos.x.toFixed(1)}" cy="${pos.y.toFixed(1)}" r="5.5" fill="#be123c" stroke="#ffe4e6" stroke-width="2"></circle>`;
+      predictedMarker = `<circle cx="${pos.x.toFixed(1)}" cy="${pos.y.toFixed(1)}" r="5.5" fill="#be123c" class="marker" stroke-width="2"></circle>`;
     }
 
     const handA = this._polar(cx, cy, rInner - 2, handAngle);
@@ -245,7 +243,7 @@ class CyclistCard extends HTMLElement {
         ${confirmedBars}
         ${predictedMarker}
         ${inViewMonth ? '' : '<!--'}<line x1="${handA.x.toFixed(1)}" y1="${handA.y.toFixed(1)}" x2="${handB.x.toFixed(1)}" y2="${handB.y.toFixed(1)}" stroke="#be123c" stroke-width="1.9" stroke-linecap="round"></line>${inViewMonth ? '' : '-->'}
-        <circle cx="${cx}" cy="${cy}" r="106" fill="none" stroke="rgba(190,24,93,.16)" stroke-width="1"></circle>
+        <circle cx="${cx}" cy="${cy}" r="106" fill="none" stroke="rgba(236,72,153,.22)" stroke-width="1"></circle>
       </svg>
     `;
   }
@@ -328,27 +326,28 @@ class CyclistCard extends HTMLElement {
           border-radius: 16px;
           border: 1px solid rgba(190,24,93,.20);
           background: ${this._stateBg(model.state)};
-          color: #4a044e;
-          box-shadow: 0 8px 20px rgba(131,24,67,.10);
+          color: var(--primary-text-color, #4a044e);
           padding: 10px;
           overflow: hidden;
         }
         .wrap { display: grid; gap: 10px; }
         .gauge-wrap { position: relative; max-width: 420px; width: 100%; aspect-ratio: 1/1; margin: 0 auto; }
         .gauge { width: 100%; height: 100%; display: block; }
-        .month { font-size: 12px; fill: rgba(131,24,67,.72); font-weight: 700; letter-spacing: .02em; text-anchor: middle; dominant-baseline: middle; }
+        .month { font-size: 12px; fill: var(--secondary-text-color, rgba(131,24,67,.72)); font-weight: 700; letter-spacing: .02em; text-anchor: middle; dominant-baseline: middle; }
         .center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
-        .countdown { pointer-events: auto; border-radius: 999px; border: 1px solid rgba(190,24,93,.18); padding: 4px 10px; background: rgba(255,255,255,.44); cursor: pointer; font-size: 1.05rem; font-weight: 700; color: #831843; }
+        .countdown { pointer-events: auto; border-radius: 999px; border: 1px solid rgba(190,24,93,.30); padding: 4px 10px; background: var(--secondary-background-color, rgba(255,255,255,.44)); cursor: pointer; font-size: 1.05rem; font-weight: 700; color: var(--primary-text-color, #831843); }
+        .day-label { fill: var(--secondary-text-color, rgba(131,24,67,.68)); }
+        .marker { stroke: var(--ha-card-background, var(--card-background-color, #ffe4e6)); }
         .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
         .title { font-weight: 700; }
         .nav { display: inline-flex; gap: 6px; }
-        .btn { border: 1px solid rgba(190,24,93,.25); border-radius: 8px; background: #fff; color: #831843; padding: 4px 8px; cursor: pointer; }
+        .btn { border: 1px solid rgba(190,24,93,.30); border-radius: 8px; background: var(--secondary-background-color, #fff); color: var(--primary-text-color, #831843); padding: 4px 8px; cursor: pointer; }
         .editor { display: ${this._editorOpen ? 'grid' : 'none'}; gap: 8px; }
         .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
         .dow { text-align: center; font-size: 12px; opacity: .75; }
-        .day { min-height: 32px; border: 1px solid rgba(190,24,93,.16); border-radius: 8px; background: #fff; color: #6b1b4a; cursor: pointer; }
+        .day { min-height: 32px; border: 1px solid rgba(190,24,93,.25); border-radius: 8px; background: var(--secondary-background-color, #fff); color: var(--primary-text-color, #6b1b4a); cursor: pointer; }
         .day.active { background: #be123c; color: #fff; border-color: #be123c; }
-        .day.today { outline: 2px solid rgba(190,24,93,.35); }
+        .day.today { outline: 2px solid rgba(236,72,153,.55); }
         .day.other, .day:disabled { opacity: .3; cursor: default; }
         
       </style>
