@@ -1,10 +1,11 @@
-class MenstruationGaugeCard extends HTMLElement {
+// Cycle gauge card for Cyclist.
+// Adapted from menstruation-gauge-card.js in nremey/HA_menstrual_gauge.
+// MIT License, Copyright (c) 2026 nremey.
+
+class CyclistCard extends HTMLElement {
   static getStubConfig() {
     return {
-      type: 'custom:menstruation-gauge-card',
-      entity: 'sensor.menstruation_gauge',
-      period_duration_days: 5,
-      title: 'Cycle Gauge'
+      entity: 'sensor.cyclist_cycle_day'
     };
   }
 
@@ -24,6 +25,15 @@ class MenstruationGaugeCard extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     this._render();
+  }
+
+  static getConfigForm() {
+    return {
+      schema: [
+        { name: 'entity', required: true, selector: { entity: { domain: 'sensor', integration: 'cyclist' } } },
+        { name: 'show_editor', selector: { boolean: {} } }
+      ]
+    };
   }
 
   getCardSize() {
@@ -68,15 +78,41 @@ class MenstruationGaugeCard extends HTMLElement {
     return new Date(dt.getFullYear(), dt.getMonth() + 1, 0).getDate();
   }
 
+  _addDays(iso, days) {
+    const dt = this._parseISO(iso);
+    dt.setDate(dt.getDate() + days);
+    return this._isoFromDate(dt);
+  }
+
+  // Cyclist stores only the latest period start, so it is derived from the
+  // cycle day sensor. Later cycles are projected with the configured cycle
+  // length, and the fertile window uses Cyclist's calendar method (cycle
+  // days L-18 to L-11).
   _buildModel() {
     const stateObj = this._hass?.states?.[this._config.entity];
     const attrs = stateObj?.attributes || {};
-    const history = Array.isArray(attrs.history) ? attrs.history.map((x) => this._normalizeISO(x)).filter(Boolean) : [];
-    const confirmedSet = new Set(history);
-    const periodDuration = Math.max(1, Math.min(14, Number(this._config.period_duration_days || attrs.period_duration_days || 5)));
-    const predicted = this._normalizeISO(attrs.next_predicted_start);
-    const fertileStart = this._normalizeISO(attrs.fertile_window_start);
-    const fertileEnd = this._normalizeISO(attrs.fertile_window_end);
+    const todayIso = this._isoFromDate(new Date());
+    const cycleDay = Number(stateObj?.state);
+    const cycleLength = Math.max(1, Number(attrs.cycle_length || 28));
+    const periodDuration = Math.max(1, Math.min(14, Number(attrs.period_duration || 5)));
+    const lastStart = Number.isFinite(cycleDay) && cycleDay >= 1 ? this._addDays(todayIso, -(cycleDay - 1)) : null;
+    const confirmedSet = new Set(lastStart ? [lastStart] : []);
+    const predicted = lastStart ? this._addDays(lastStart, cycleLength) : null;
+    const periodSet = new Set();
+    const predictedSet = new Set();
+    const fertileSet = new Set();
+    if (lastStart) {
+      for (let k = 0; k <= 3; k++) {
+        const start = this._addDays(lastStart, k * cycleLength);
+        for (let d = 0; d < periodDuration; d++) (k === 0 ? periodSet : predictedSet).add(this._addDays(start, d));
+        for (let d = cycleLength - 19; d <= cycleLength - 12; d++) if (d >= 0) fertileSet.add(this._addDays(start, d));
+      }
+    }
+    const daysUntil = predicted ? this._dayDiff(predicted, todayIso) : null;
+    let state = 'neutral';
+    if (periodSet.has(todayIso)) state = 'period';
+    else if (fertileSet.has(todayIso)) state = 'fertile';
+    else if (daysUntil !== null && daysUntil >= 0 && daysUntil <= 3) state = 'pms';
 
     const viewDate = this._viewDate || new Date();
     const daysInMonth = this._monthDays(viewDate);
@@ -88,22 +124,23 @@ class MenstruationGaugeCard extends HTMLElement {
         day,
         iso,
         confirmed: confirmedSet.has(iso),
-        fertile: fertileStart && fertileEnd ? (this._dayDiff(iso, fertileStart) >= 0 && this._dayDiff(fertileEnd, iso) >= 0) : false
+        period: periodSet.has(iso),
+        predicted: predictedSet.has(iso),
+        fertile: fertileSet.has(iso)
       });
     }
 
     return {
       stateObj,
-      state: String(stateObj?.state || 'neutral'),
-      history,
+      state,
+      lastStart,
       confirmedSet,
       predicted,
+      daysUntil,
       periodDuration,
-      fertileStart,
-      fertileEnd,
       daysInMonth,
       series,
-      todayIso: this._isoFromDate(new Date())
+      todayIso
     };
   }
 
@@ -140,12 +177,13 @@ class MenstruationGaugeCard extends HTMLElement {
     else if (gaugeWidth > 0 && gaugeWidth < 380) labelStep = 3;
     else if (gaugeWidth > 0 && gaugeWidth < 480) labelStep = 2;
     const now = new Date();
+    const inViewMonth = now.getFullYear() === this._viewDate.getFullYear() && now.getMonth() === this._viewDate.getMonth();
     const dayNow = now.getDate();
     const handAngle = -90 + ((((dayNow - 1) + now.getHours() / 24) / total) * 360);
 
     const baseTicks = model.series.map((_, i) => {
       const angle = -90 + ((i / total) * 360);
-      return `<g transform="translate(${cx} ${cy}) rotate(${angle})"><rect x="-1.3" y="-${(rInner + baseTick).toFixed(1)}" width="2.6" height="${baseTick.toFixed(1)}" rx="1.2" fill="rgba(190,24,93,.22)"></rect></g>`;
+      return `<g transform="translate(${cx} ${cy}) rotate(${angle + 90})"><rect x="-1.3" y="-${(rInner + baseTick).toFixed(1)}" width="2.6" height="${baseTick.toFixed(1)}" rx="1.2" fill="rgba(190,24,93,.22)"></rect></g>`;
     }).join('');
 
     const dayLabels = model.series.map((step, i) => {
@@ -161,7 +199,7 @@ class MenstruationGaugeCard extends HTMLElement {
       if (!step.confirmed) return '';
       const angle = -90 + ((i / total) * 360);
       const len = extraBar;
-      return `<g transform="translate(${cx} ${cy}) rotate(${angle})"><rect x="-2.1" y="-${(rInner + baseTick + len).toFixed(1)}" width="4.2" height="${len.toFixed(1)}" rx="1.8" fill="#be123c" fill-opacity="0.78"></rect></g>`;
+      return `<g transform="translate(${cx} ${cy}) rotate(${angle + 90})"><rect x="-2.1" y="-${(rInner + baseTick + len).toFixed(1)}" width="4.2" height="${len.toFixed(1)}" rx="1.8" fill="#be123c" fill-opacity="0.78"></rect></g>`;
     }).join('');
 
     const fertileBars = model.series.map((step) => {
@@ -173,51 +211,36 @@ class MenstruationGaugeCard extends HTMLElement {
       return `<path d="${dPath}" fill="none" stroke="#facc15" stroke-width="6" stroke-linecap="round" stroke-opacity=".62"></path>`;
     }).join('');
 
-    let predictedMarker = '';
-    let predictedBars = '';
-    const predictedDt = this._parseISO(model.predicted);
-    const inView = predictedDt
-      && predictedDt.getFullYear() === this._viewDate.getFullYear()
-      && predictedDt.getMonth() === this._viewDate.getMonth();
-    if (inView) {
-      const pDay = predictedDt.getDate();
-      const marker = (offset, fill, radius) => {
-        const d = pDay + offset;
-        if (d < 1 || d > total) return '';
-        const angle = -90 + ((((d - 1) + 0.5) / total) * 360);
-        const pos = this._polar(cx, cy, rInner + extraBar + 3, angle);
-        return `<circle cx="${pos.x.toFixed(1)}" cy="${pos.y.toFixed(1)}" r="${radius}" fill="${fill}" stroke="#ffe4e6" stroke-width="2"></circle>`;
-      };
-      predictedMarker = `${marker(-1, '#fb7185', '4.6')}${marker(0, '#be123c', '5.5')}${marker(1, '#fb7185', '4.6')}`;
+    const dayArc = (day, radius, inset) => this._arcPath(cx, cy, radius, -90 + ((((day - 1) + inset) / total) * 360), -90 + ((((day - inset) / total) * 360)));
+    const periodBars = model.series.map((step) => {
+      if (!step.period && !step.predicted) return '';
+      const alpha = step.period ? 0.60 : 0.38;
+      const sw = step.period ? 8.6 : 7.2;
+      return `<path d="${dayArc(step.day, rInner + extraBar * 0.74, 0.06)}" fill="none" stroke="#be123c" stroke-width="${sw}" stroke-linecap="round" stroke-opacity="${alpha}"></path>`;
+    }).join('');
 
-      predictedBars = Array.from({ length: model.periodDuration }).map((_, idx) => {
-        const dt = new Date(predictedDt);
-        dt.setDate(dt.getDate() + idx);
-        if (dt.getMonth() !== this._viewDate.getMonth() || dt.getFullYear() !== this._viewDate.getFullYear()) return '';
-        const day = dt.getDate();
-        const startAngle = -90 + ((((day - 1) + 0.06) / total) * 360);
-        const endAngle = -90 + ((((day - 0.06) / total) * 360));
-        const dPath = this._arcPath(cx, cy, rInner + extraBar * 0.74, startAngle, endAngle);
-        const alpha = idx === 0 ? 0.60 : 0.38;
-        const sw = idx === 0 ? 8.6 : 7.2;
-        return `<path d="${dPath}" fill="none" stroke="#be123c" stroke-width="${sw}" stroke-linecap="round" stroke-opacity="${alpha}"></path>`;
-      }).join('');
+    let predictedMarker = '';
+    const predictedDt = this._parseISO(model.predicted);
+    if (predictedDt && predictedDt.getFullYear() === this._viewDate.getFullYear() && predictedDt.getMonth() === this._viewDate.getMonth()) {
+      const angle = -90 + ((((predictedDt.getDate() - 1) + 0.5) / total) * 360);
+      const pos = this._polar(cx, cy, rInner + extraBar + 3, angle);
+      predictedMarker = `<circle cx="${pos.x.toFixed(1)}" cy="${pos.y.toFixed(1)}" r="5.5" fill="#be123c" stroke="#ffe4e6" stroke-width="2"></circle>`;
     }
 
     const handA = this._polar(cx, cy, rInner - 2, handAngle);
     const handB = this._polar(cx, cy, rInner + extraBar - 2, handAngle);
-    const monthLabel = new Intl.DateTimeFormat(this._hass?.locale?.language || 'de', { month: 'long' }).format(this._viewDate);
+    const monthLabel = new Intl.DateTimeFormat(this._hass?.locale?.language || 'en', { month: 'long' }).format(this._viewDate);
 
     return `
-      <svg class="gauge" viewBox="0 0 420 420" role="img" aria-label="Menstruation gauge">
+      <svg class="gauge" viewBox="0 0 420 420" role="img" aria-label="Cycle gauge">
         <text x="${cx}" y="44" class="month">${monthLabel}</text>
         ${dayLabels}
         ${baseTicks}
         ${fertileBars}
-        ${predictedBars}
+        ${periodBars}
         ${confirmedBars}
         ${predictedMarker}
-        <line x1="${handA.x.toFixed(1)}" y1="${handA.y.toFixed(1)}" x2="${handB.x.toFixed(1)}" y2="${handB.y.toFixed(1)}" stroke="#be123c" stroke-width="1.9" stroke-linecap="round"></line>
+        ${inViewMonth ? '' : '<!--'}<line x1="${handA.x.toFixed(1)}" y1="${handA.y.toFixed(1)}" x2="${handB.x.toFixed(1)}" y2="${handB.y.toFixed(1)}" stroke="#be123c" stroke-width="1.9" stroke-linecap="round"></line>${inViewMonth ? '' : '-->'}
         <circle cx="${cx}" cy="${cy}" r="106" fill="none" stroke="rgba(190,24,93,.16)" stroke-width="1"></circle>
       </svg>
     `;
@@ -230,7 +253,9 @@ class MenstruationGaugeCard extends HTMLElement {
     const count = new Date(y, m + 1, 0).getDate();
     const firstDowMon0 = (first.getDay() + 6) % 7;
     const totalCells = Math.ceil((firstDowMon0 + count) / 7) * 7;
-    const dows = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+    const fmt = new Intl.DateTimeFormat(this._hass?.locale?.language || 'en', { weekday: 'short' });
+    // 2024-01-01 was a Monday.
+    const dows = Array.from({ length: 7 }, (_, i) => fmt.format(new Date(2024, 0, 1 + i, 12)));
 
     const items = [];
     dows.forEach((d) => items.push(`<div class="dow">${d}</div>`));
@@ -245,15 +270,16 @@ class MenstruationGaugeCard extends HTMLElement {
       const iso = this._isoFromDate(new Date(y, m, day, 12, 0, 0, 0));
       const active = model.confirmedSet.has(iso);
       const today = iso === model.todayIso;
-      items.push(`<button class="day ${active ? 'active' : ''} ${today ? 'today' : ''}" data-iso="${iso}">${day}</button>`);
+      const future = this._dayDiff(iso, model.todayIso) > 0;
+      items.push(`<button class="day ${active ? 'active' : ''} ${today ? 'today' : ''}" data-iso="${iso}" ${future || active ? 'disabled' : ''}>${day}</button>`);
     }
     return items.join('');
   }
 
-  async _toggleCycleStart(iso) {
-    const model = this._buildModel();
-    const service = model.confirmedSet.has(iso) ? 'remove_cycle_start' : 'add_cycle_start';
-    await this._hass.callService('menstruation_gauge', service, { date: iso });
+  // Cyclist keeps one period start, so a tap replaces it; there is no undo.
+  async _setPeriodStart(iso) {
+    if (!window.confirm(`Log period start on ${iso}?`)) return;
+    await this._hass.callService('cyclist', 'log_period_start', { date: iso });
   }
 
   _attachHandlers() {
@@ -274,7 +300,7 @@ class MenstruationGaugeCard extends HTMLElement {
       btn.addEventListener('click', async () => {
         const iso = btn.getAttribute('data-iso');
         if (!iso) return;
-        await this._toggleCycleStart(iso);
+        await this._setPeriodStart(iso);
       });
     });
   }
@@ -285,11 +311,9 @@ class MenstruationGaugeCard extends HTMLElement {
 
     const model = this._buildModel();
     this._lastCardWidth = this.getBoundingClientRect()?.width || 0;
-    const locale = this._hass?.locale?.language || 'de';
+    const locale = this._hass?.locale?.language || 'en';
     const monthYear = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(this._viewDate);
-    const countdown = Number.isFinite(model.stateObj?.attributes?.days_until_next_start)
-      ? `${model.stateObj.attributes.days_until_next_start} ${locale.startsWith('de') ? 'Tage' : 'days'}`
-      : (locale.startsWith('de') ? '-- Tage' : '-- days');
+    const countdown = Number.isFinite(model.daysUntil) ? `${model.daysUntil} days` : '-- days';
 
     this.shadowRoot.innerHTML = `
       <style>
@@ -318,7 +342,8 @@ class MenstruationGaugeCard extends HTMLElement {
         .day { min-height: 32px; border: 1px solid rgba(190,24,93,.16); border-radius: 8px; background: #fff; color: #6b1b4a; cursor: pointer; }
         .day.active { background: #be123c; color: #fff; border-color: #be123c; }
         .day.today { outline: 2px solid rgba(190,24,93,.35); }
-        .day.other { opacity: .3; }
+        .day.other, .day:disabled { opacity: .3; cursor: default; }
+        .day.active:disabled { opacity: 1; }
       </style>
       <ha-card>
         <div class="wrap">
@@ -331,8 +356,8 @@ class MenstruationGaugeCard extends HTMLElement {
             <div class="toolbar">
               <div class="title">${monthYear}</div>
               <div class="nav">
-                <button class="btn" data-nav="prev">◀</button>
-                <button class="btn" data-nav="next">▶</button>
+                <button class="btn" data-nav="prev">\u25C0</button>
+                <button class="btn" data-nav="next">\u25B6</button>
               </div>
             </div>
             <div class="grid">${this._calendarGrid(model)}</div>
@@ -345,11 +370,11 @@ class MenstruationGaugeCard extends HTMLElement {
   }
 }
 
-customElements.define('menstruation-gauge-card', MenstruationGaugeCard);
+if (!customElements.get('cyclist-card')) customElements.define('cyclist-card', CyclistCard);
 
 window.customCards = window.customCards || [];
 window.customCards.push({
-  type: 'menstruation-gauge-card',
-  name: 'Menstruation Gauge Card',
-  description: 'Cycle gauge with click-to-edit cycle start history.'
+  type: 'cyclist-card',
+  name: 'Cyclist Card',
+  description: 'Cycle gauge for a Cyclist entry; tap a day to log a period start.'
 });

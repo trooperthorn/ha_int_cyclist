@@ -74,6 +74,19 @@ Quickly log common symptoms (cramps, headache, etc.) for easy automation access.
 
 ## 📊 Dashboard Example
 
+### Cyclist card
+
+The integration ships a gauge card and loads it on every dashboard, so no resource needs adding. It shows the month as a ring with the period, predicted periods, the fertile window and today. Tap the countdown to open a calendar, then tap a past day to log a period start there.
+
+```yaml
+type: custom:cyclist-card
+entity: sensor.<name>_cycle_day
+```
+
+The card is adapted from the card in [nremey/HA_menstrual_gauge](https://github.com/nremey/HA_menstrual_gauge) (MIT).
+
+### Example stack
+
 Check the `lovelace_example.yaml` file for a complete vertical stack configuration to build your perfect cycle dashboard.
 
 ---
