@@ -23,6 +23,7 @@ from .const import (
     CONF_LAST_PERIOD_START, 
     CONF_GOAL,
     CONF_CYCLE_LENGTH_MODE,
+    CONF_PERIOD_SOON_DAYS,
     CYCLE_LENGTH_FIXED,
     CYCLE_LENGTH_LEARNED,
     DEFAULT_GOAL,
@@ -146,7 +147,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             goal_val = call.data.get("goal", data.goal)
             if c_len <= p_dur:
                 return
-            await data.async_set_settings(c_len, p_dur, goal_val, call.data.get(CONF_CYCLE_LENGTH_MODE))
+            await data.async_set_settings(
+                c_len, p_dur, goal_val, call.data.get(CONF_CYCLE_LENGTH_MODE), call.data.get(CONF_PERIOD_SOON_DAYS)
+            )
 
         hass.services.async_register(
             DOMAIN,
@@ -158,6 +161,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 vol.Optional("period_duration"): vol.All(vol.Coerce(int), vol.Range(min=1, max=14)),
                 vol.Optional("goal"): vol.In(["track", "avoid", "plan"]),
                 vol.Optional(CONF_CYCLE_LENGTH_MODE): vol.In([CYCLE_LENGTH_FIXED, CYCLE_LENGTH_LEARNED]),
+                vol.Optional(CONF_PERIOD_SOON_DAYS): vol.All(vol.Coerce(int), vol.Range(min=1, max=14)),
             }),
         )
 
@@ -265,5 +269,9 @@ async def update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
         await cyclist_data.async_add_period_start(last_start_date)
     
     await cyclist_data.async_set_settings(
-        cycle_length, period_duration, goal, entry.options.get(CONF_CYCLE_LENGTH_MODE)
+        cycle_length,
+        period_duration,
+        goal,
+        entry.options.get(CONF_CYCLE_LENGTH_MODE),
+        entry.options.get(CONF_PERIOD_SOON_DAYS),
     )

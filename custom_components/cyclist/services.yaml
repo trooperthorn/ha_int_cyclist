@@ -85,6 +85,15 @@ update_settings:
               value: fixed
             - label: Learned from history
               value: learned
+    period_soon_days:
+      name: Coming Soon Days
+      description: "Days before the predicted start when Period Coming Soon turns on."
+      example: 3
+      selector:
+        number:
+          min: 1
+          max: 14
+          mode: box
 
 log_symptom:
   name: Log Symptom

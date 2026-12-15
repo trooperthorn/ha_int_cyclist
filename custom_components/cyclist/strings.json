@@ -10,7 +10,8 @@
           "period_duration": "Period Duration (Days)",
           "last_period_start": "Last Period Start Date",
           "goal": "Primary Goal",
-          "cycle_length_mode": "Cycle Length (fixed, or learned from history)"
+          "cycle_length_mode": "Cycle Length (fixed, or learned from history)",
+          "period_soon_days": "Days Before a Period That Count as Coming Soon"
         }
       }
     },
@@ -31,7 +32,8 @@
           "period_duration": "Period Duration (Days)",
           "last_period_start": "Last Period Start Date",
           "goal": "Primary Goal",
-          "cycle_length_mode": "Cycle Length (fixed, or learned from history)"
+          "cycle_length_mode": "Cycle Length (fixed, or learned from history)",
+          "period_soon_days": "Days Before a Period That Count as Coming Soon"
         }
       }
     },
@@ -105,6 +107,9 @@
     "binary_sensor": {
       "period_active": {
         "name": "Period Active"
+      },
+      "period_soon": {
+        "name": "Period Coming Soon"
       }
     }
   }
