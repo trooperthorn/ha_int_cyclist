@@ -112,6 +112,10 @@
       "name": "Log Period Start",
       "description": "Marks the start of a period. Will reset the cycle day to 1 on the given date.",
       "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "The Cyclist entry to update. Required when more than one is set up."
+        },
         "date": {
           "name": "Date",
           "description": "The date the period started. Defaults to today."
@@ -122,6 +126,10 @@
       "name": "Update Settings",
       "description": "Updates cycle length or period duration settings.",
       "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "The Cyclist entry to update. Required when more than one is set up."
+        },
         "cycle_length": {
           "name": "Cycle Length",
           "description": "Days between period starts."
@@ -140,6 +148,10 @@
       "name": "Log Symptom",
       "description": "Mark a symptom as occurring right now.",
       "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "The Cyclist entry to update. Required when more than one is set up."
+        },
         "symptom": {
           "name": "Symptom",
           "description": "The symptom to log (cramps, headache, low_energy, mood_change)."
@@ -150,6 +162,10 @@
       "name": "Log BBT",
       "description": "Record morning basal body temperature.",
       "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "The Cyclist entry to update. Required when more than one is set up."
+        },
         "value": {
           "name": "Temperature",
           "description": "Temperature reading."
@@ -164,6 +180,10 @@
       "name": "Log CM",
       "description": "Record cervical mucus consistency.",
       "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "The Cyclist entry to update. Required when more than one is set up."
+        },
         "value": {
           "name": "Consistency",
           "description": "The observed consistency."
@@ -178,6 +198,10 @@
       "name": "Log LH",
       "description": "Record LH test result.",
       "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "The Cyclist entry to update. Required when more than one is set up."
+        },
         "value": {
           "name": "Result",
           "description": "The test result."

@@ -11,7 +11,9 @@ from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, ServiceCall
-from homeassistant.helpers import config_validation as cv, entity_registry as er
+from homeassistant.const import ATTR_CONFIG_ENTRY_ID
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.service import async_get_config_entry
 from homeassistant.helpers.typing import ConfigType
 
 from .const import (
@@ -42,6 +44,18 @@ SERVICE_LOG_CM = "log_cm"
 SERVICE_LOG_LH = "log_lh"
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+TARGET_SCHEMA = {vol.Optional(ATTR_CONFIG_ENTRY_ID): cv.string}
+
+
+def _target_data(hass: HomeAssistant, call: ServiceCall) -> CyclistData:
+    """Return the data of the entry a service call targets.
+
+    Without config_entry_id this is the only loaded entry; with several
+    loaded entries the call is rejected instead of updating them all.
+    """
+    entry = async_get_config_entry(hass, DOMAIN, call.data.get(ATTR_CONFIG_ENTRY_ID))
+    return hass.data[DOMAIN][entry.entry_id]
 
 CARD_URL = "/cyclist/cyclist-card.js"
 
@@ -94,45 +108,32 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             if log_date > date.today():
                 raise ValueError("Cannot log a period start in the future")
             
-            # Find target entries
-            ent_reg = er.async_get(hass)
-            entry_ids = set()
-            
-            if "device_id" in call.data:
-                # Handle device targets if needed, but integration-wide logic usually hits entry_ids
-                pass 
-
-            # Simpler logic: update all entries that match the service target
-            # In Home Assistant, the UI handles target filtering.
-            # We just need to find which of our data objects are being called.
-            
-            for entry_id, data in hass.data[DOMAIN].items():
-                # For now, apply to all. In a production multi-user HA, 
-                # you'd filter by call.context or call.data targets.
-                await data.async_set_last_period_start(log_date)
+            data = _target_data(hass, call)
+            await data.async_set_last_period_start(log_date)
 
         hass.services.async_register(
             DOMAIN,
             SERVICE_LOG_PERIOD_START,
             handle_log_period_start,
-            schema=vol.Schema({vol.Optional("date"): cv.date}),
+            schema=vol.Schema({vol.Optional("date"): cv.date, **TARGET_SCHEMA}),
         )
 
     if not hass.services.has_service(DOMAIN, SERVICE_UPDATE_SETTINGS):
         async def handle_update_settings(call: ServiceCall) -> None:
-            for entry_id, data in hass.data[DOMAIN].items():
-                c_len = call.data.get("cycle_length", data.cycle_length)
-                p_dur = call.data.get("period_duration", data.period_duration)
-                goal_val = call.data.get("goal", data.goal)
-                if c_len <= p_dur:
-                    continue # Skip invalid targets
-                await data.async_set_settings(c_len, p_dur, goal_val)
+            data = _target_data(hass, call)
+            c_len = call.data.get("cycle_length", data.cycle_length)
+            p_dur = call.data.get("period_duration", data.period_duration)
+            goal_val = call.data.get("goal", data.goal)
+            if c_len <= p_dur:
+                return
+            await data.async_set_settings(c_len, p_dur, goal_val)
 
         hass.services.async_register(
             DOMAIN,
             SERVICE_UPDATE_SETTINGS,
             handle_update_settings,
             schema=vol.Schema({
+                **TARGET_SCHEMA,
                 vol.Optional("cycle_length"): vol.All(vol.Coerce(int), vol.Range(min=15, max=60)),
                 vol.Optional("period_duration"): vol.All(vol.Coerce(int), vol.Range(min=1, max=14)),
                 vol.Optional("goal"): vol.In(["track", "avoid", "plan"]),
@@ -142,28 +143,29 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if not hass.services.has_service(DOMAIN, SERVICE_LOG_SYMPTOM):
         async def handle_log_symptom(call: ServiceCall) -> None:
             symptom = call.data["symptom"]
-            for entry_id, data in hass.data[DOMAIN].items():
-                await data.async_log_symptom(symptom)
+            data = _target_data(hass, call)
+            await data.async_log_symptom(symptom)
 
         hass.services.async_register(
             DOMAIN,
             SERVICE_LOG_SYMPTOM,
             handle_log_symptom,
-            schema=vol.Schema({vol.Required("symptom"): vol.In(SYMPTOMS)}),
+            schema=vol.Schema({vol.Required("symptom"): vol.In(SYMPTOMS), **TARGET_SCHEMA}),
         )
 
     if not hass.services.has_service(DOMAIN, SERVICE_LOG_BBT):
         async def handle_log_bbt(call: ServiceCall) -> None:
             log_date = call.data.get("date", date.today())
             value = call.data["value"]
-            for entry_id, data in hass.data[DOMAIN].items():
-                await data.async_log_daily_data(log_date, ATTR_BBT, value)
+            data = _target_data(hass, call)
+            await data.async_log_daily_data(log_date, ATTR_BBT, value)
 
         hass.services.async_register(
             DOMAIN,
             SERVICE_LOG_BBT,
             handle_log_bbt,
             schema=vol.Schema({
+                **TARGET_SCHEMA,
                 vol.Required("value"): vol.Coerce(float),
                 vol.Optional("date"): cv.date,
             }),
@@ -173,14 +175,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         async def handle_log_cm(call: ServiceCall) -> None:
             log_date = call.data.get("date", date.today())
             value = call.data["value"]
-            for entry_id, data in hass.data[DOMAIN].items():
-                await data.async_log_daily_data(log_date, ATTR_CM, value)
+            data = _target_data(hass, call)
+            await data.async_log_daily_data(log_date, ATTR_CM, value)
 
         hass.services.async_register(
             DOMAIN,
             SERVICE_LOG_CM,
             handle_log_cm,
             schema=vol.Schema({
+                **TARGET_SCHEMA,
                 vol.Required("value"): vol.In(CM_TYPES),
                 vol.Optional("date"): cv.date,
             }),
@@ -190,14 +193,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         async def handle_log_lh(call: ServiceCall) -> None:
             log_date = call.data.get("date", date.today())
             value = call.data["value"]
-            for entry_id, data in hass.data[DOMAIN].items():
-                await data.async_log_daily_data(log_date, ATTR_LH, value)
+            data = _target_data(hass, call)
+            await data.async_log_daily_data(log_date, ATTR_LH, value)
 
         hass.services.async_register(
             DOMAIN,
             SERVICE_LOG_LH,
             handle_log_lh,
             schema=vol.Schema({
+                **TARGET_SCHEMA,
                 vol.Required("value"): vol.In(LH_RESULTS),
                 vol.Optional("date"): cv.date,
             }),
