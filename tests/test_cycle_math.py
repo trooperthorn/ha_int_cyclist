@@ -196,3 +196,18 @@ def test_advanced_fertility():
     })
     # Day 12 is 3 days after shift start (Day 9) -> SAFER
     assert get_fertility(12, 28, last_start, daily_logs) == FERTILITY_SAFER
+
+
+def test_detect_bbt_shift_skips_missing_days():
+    temps = [97.0] * 6 + [None, None] + [97.2, 97.2, 97.2]
+    assert detect_bbt_shift(temps) == 8
+
+
+def test_detect_bbt_shift_celsius():
+    temps = [36.3] * 6 + [36.45, 36.45, 36.45]
+    assert detect_bbt_shift(temps) == 6
+
+
+def test_detect_bbt_shift_small_fahrenheit_rise_ignored():
+    temps = [97.0] * 6 + [97.1, 97.1, 97.1]
+    assert detect_bbt_shift(temps) is None
