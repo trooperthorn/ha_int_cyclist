@@ -122,7 +122,7 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
 
         # Show the stored settings, which update_settings may have changed.
         stored = self.hass.data[DOMAIN][self.config_entry.entry_id]
-        current_cycle = stored.cycle_length
+        current_cycle = stored.configured_cycle_length
         current_duration = stored.period_duration
         current_goal = stored.goal
         current_start = self.config_entry.options.get(
@@ -138,7 +138,7 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                 last_start=current_start,
                 goal=current_goal,
                 is_options=True,
-                cycle_length_mode=self.config_entry.options.get(CONF_CYCLE_LENGTH_MODE, CYCLE_LENGTH_FIXED),
+                cycle_length_mode=stored.cycle_length_mode,
             ),
             errors=errors,
         )

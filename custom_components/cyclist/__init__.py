@@ -97,9 +97,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             last_start_date = last_start_val
         await cyclist_data.async_add_period_start(last_start_date)
     
-    await cyclist_data.async_set_settings(
-        cycle_length, period_duration, goal, entry.options.get(CONF_CYCLE_LENGTH_MODE)
-    )
+    # Stored settings win after the first start, so changes made by
+    # update_settings survive a restart; the options form applies its own.
+    if cyclist_data.is_new:
+        await cyclist_data.async_set_settings(
+            cycle_length, period_duration, goal, entry.options.get(CONF_CYCLE_LENGTH_MODE)
+        )
 
     hass.data[DOMAIN][entry.entry_id] = cyclist_data
 
