@@ -9,7 +9,8 @@
           "cycle_length": "Cycle Length (Days)",
           "period_duration": "Period Duration (Days)",
           "last_period_start": "Last Period Start Date",
-          "goal": "Primary Goal"
+          "goal": "Primary Goal",
+          "cycle_length_mode": "Cycle Length (fixed, or learned from history)"
         }
       }
     },
@@ -29,7 +30,8 @@
           "cycle_length": "Cycle Length (Days)",
           "period_duration": "Period Duration (Days)",
           "last_period_start": "Last Period Start Date",
-          "goal": "Primary Goal"
+          "goal": "Primary Goal",
+          "cycle_length_mode": "Cycle Length (fixed, or learned from history)"
         }
       }
     },
@@ -38,6 +40,12 @@
     }
   },
   "selector": {
+    "cycle_length_mode": {
+      "options": {
+        "fixed": "Fixed",
+        "learned": "Learned from history"
+      }
+    },
     "goal": {
       "options": {
         "track": "Just Tracking",

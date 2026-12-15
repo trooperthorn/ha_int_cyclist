@@ -71,7 +71,13 @@ data:
 ```
 
 ### `cyclist.log_period_start`
-Mark the start of a period. Accepts an optional `date:` for backdating.
+Add a period start to the history. Accepts an optional `date:` for backdating; the newest start drives the cycle day.
+
+### `cyclist.remove_period_start`
+Remove a logged start (`date:` required), for example one logged by mistake.
+
+### Cycle length: fixed or learned
+`cycle_length_mode` (in the integration options or `cyclist.update_settings`) is `fixed` by default: predictions use the cycle length you set. With `learned`, they use the average of the last four intervals between logged starts (10 to 80 days; starts within two days of each other count once), falling back to the fixed length until two starts are logged. `sensor.<name>_cycle_day` carries `period_starts`, and every sensor carries `learned_cycle_length`.
 
 ### `cyclist.log_bbt`, `cyclist.log_cm`, `cyclist.log_lh`
 Log your daily observations directly from the UI or automations.

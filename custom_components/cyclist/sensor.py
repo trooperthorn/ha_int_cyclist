@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import date
+from typing import Any
 import logging
 
 from homeassistant.components.sensor import SensorEntity
@@ -82,6 +83,8 @@ class CyclistBaseSensor(SensorEntity):
         attrs["cycle_length"] = self.cyclist_data.cycle_length
         attrs["period_duration"] = self.cyclist_data.period_duration
         attrs["goal"] = self.cyclist_data.goal
+        attrs["cycle_length_mode"] = self.cyclist_data.cycle_length_mode
+        attrs["learned_cycle_length"] = self.cyclist_data.learned_cycle_length
             
         return attrs
 
@@ -104,6 +107,11 @@ class CycleDaySensor(CyclistBaseSensor):
         if not last_start:
             return None
         return calculate_cycle_day(date.today(), last_start)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Add the period start history, which the card reads."""
+        return {**super().extra_state_attributes, "period_starts": self.cyclist_data.period_starts}
 
 
 class CyclePhaseSensor(CyclistBaseSensor):

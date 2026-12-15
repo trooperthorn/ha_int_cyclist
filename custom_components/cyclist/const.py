@@ -4,11 +4,16 @@ DOMAIN = "cyclist"
 CONF_NAME = "name"
 STORAGE_KEY = "cyclist.storage"
 STORAGE_VERSION = 1
+STORAGE_MINOR_VERSION = 2
 
 CONF_CYCLE_LENGTH = "cycle_length"
 CONF_PERIOD_DURATION = "period_duration"
 CONF_LAST_PERIOD_START = "last_period_start"
 CONF_GOAL = "goal"
+CONF_CYCLE_LENGTH_MODE = "cycle_length_mode"
+
+CYCLE_LENGTH_FIXED = "fixed"
+CYCLE_LENGTH_LEARNED = "learned"
 
 GOAL_AVOID = "avoid"
 GOAL_PLAN = "plan"
