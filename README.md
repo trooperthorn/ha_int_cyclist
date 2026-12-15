@@ -73,6 +73,9 @@ data:
 ### `cyclist.log_period_start`
 Add a period start to the history. Accepts an optional `date:` for backdating; the newest start drives the cycle day.
 
+### Period coming soon
+`binary_sensor.<name>_period_coming_soon` is on during the days before the predicted start (3 by default; set `period_soon_days` in the options or `cyclist.update_settings`, 1 to 14). It uses the same cycle length as the other predictions, so with `learned` mode it follows your history. Good for automations, for example adding supplies to the shopping list when it turns on.
+
 ### `cyclist.remove_period_start`
 Remove a logged start (`date:` required), for example one logged by mistake.
 

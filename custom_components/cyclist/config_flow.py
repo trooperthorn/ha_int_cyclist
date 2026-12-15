@@ -20,6 +20,8 @@ from .const import (
     CONF_LAST_PERIOD_START,
     CONF_GOAL,
     CONF_CYCLE_LENGTH_MODE,
+    CONF_PERIOD_SOON_DAYS,
+    DEFAULT_PERIOD_SOON_DAYS,
     CYCLE_LENGTH_FIXED,
     CYCLE_LENGTH_LEARNED,
     DEFAULT_CYCLE_LENGTH,
@@ -42,6 +44,7 @@ def get_user_data_schema(
     goal: str = DEFAULT_GOAL,
     is_options: bool = False,
     cycle_length_mode: str = CYCLE_LENGTH_FIXED,
+    period_soon_days: int = DEFAULT_PERIOD_SOON_DAYS,
 ) -> vol.Schema:
     """Return user data schema."""
     if last_start is None:
@@ -72,6 +75,9 @@ def get_user_data_schema(
                 translation_key="cycle_length_mode",
                 mode=selector.SelectSelectorMode.DROPDOWN,
             )
+        )
+        schema_dict[vol.Required(CONF_PERIOD_SOON_DAYS, default=period_soon_days)] = vol.All(
+            vol.Coerce(int), vol.Range(min=1, max=14)
         )
 
     return vol.Schema(schema_dict)
@@ -139,6 +145,7 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                 goal=current_goal,
                 is_options=True,
                 cycle_length_mode=stored.cycle_length_mode,
+                period_soon_days=stored.period_soon_days,
             ),
             errors=errors,
         )

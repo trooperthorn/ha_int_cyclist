@@ -10,6 +10,7 @@ from homeassistant.helpers.storage import Store
 
 from .const import (
     CYCLE_LENGTH_FIXED,
+    DEFAULT_PERIOD_SOON_DAYS,
     CYCLE_LENGTH_LEARNED,
     GOAL_TRACK,
     STORAGE_KEY,
@@ -135,6 +136,11 @@ class CyclistData:
         return self.data["settings"].get("cycle_length_mode", CYCLE_LENGTH_FIXED) if self.data else CYCLE_LENGTH_FIXED
 
     @property
+    def period_soon_days(self) -> int:
+        """Days before the predicted start that count as coming soon."""
+        return self.data["settings"].get("period_soon_days", DEFAULT_PERIOD_SOON_DAYS) if self.data else DEFAULT_PERIOD_SOON_DAYS
+
+    @property
     def learned_cycle_length(self) -> int | None:
         """Cycle length learned from the period start history, if any."""
         return learned_cycle_length(self.period_starts)
@@ -178,7 +184,8 @@ class CyclistData:
             await self.async_save()
 
     async def async_set_settings(
-        self, cycle_length: int, period_duration: int, goal: str | None = None, cycle_length_mode: str | None = None
+        self, cycle_length: int, period_duration: int, goal: str | None = None, cycle_length_mode: str | None = None,
+        period_soon_days: int | None = None,
     ) -> None:
         """Set settings."""
         if self.data:
@@ -188,6 +195,8 @@ class CyclistData:
                 self.data["settings"]["goal"] = goal
             if cycle_length_mode:
                 self.data["settings"]["cycle_length_mode"] = cycle_length_mode
+            if period_soon_days:
+                self.data["settings"]["period_soon_days"] = period_soon_days
             await self.async_save()
 
     async def async_log_symptom(self, symptom: str) -> None:

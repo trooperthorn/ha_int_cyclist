@@ -11,6 +11,8 @@ CONF_PERIOD_DURATION = "period_duration"
 CONF_LAST_PERIOD_START = "last_period_start"
 CONF_GOAL = "goal"
 CONF_CYCLE_LENGTH_MODE = "cycle_length_mode"
+CONF_PERIOD_SOON_DAYS = "period_soon_days"
+DEFAULT_PERIOD_SOON_DAYS = 3
 
 CYCLE_LENGTH_FIXED = "fixed"
 CYCLE_LENGTH_LEARNED = "learned"
