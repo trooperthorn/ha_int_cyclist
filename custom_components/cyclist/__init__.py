@@ -3,12 +3,16 @@ from __future__ import annotations
 
 import logging
 from datetime import date
+from pathlib import Path
 import voluptuous as vol
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.components.frontend import add_extra_js_url
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.helpers import config_validation as cv, entity_registry as er
+from homeassistant.helpers.typing import ConfigType
 
 from .const import (
     DOMAIN, 
@@ -36,6 +40,19 @@ SERVICE_LOG_SYMPTOM = "log_symptom"
 SERVICE_LOG_BBT = "log_bbt"
 SERVICE_LOG_CM = "log_cm"
 SERVICE_LOG_LH = "log_lh"
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+CARD_URL = "/cyclist/cyclist-card.js"
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Serve the Lovelace card and load it on every dashboard."""
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig(CARD_URL, str(Path(__file__).parent / "www" / "cyclist-card.js"), False)]
+    )
+    add_extra_js_url(hass, CARD_URL)
+    return True
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Cyclist from a config entry."""
