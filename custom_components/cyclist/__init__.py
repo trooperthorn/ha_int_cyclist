@@ -22,6 +22,9 @@ from .const import (
     CONF_PERIOD_DURATION, 
     CONF_LAST_PERIOD_START, 
     CONF_GOAL,
+    CONF_CYCLE_LENGTH_MODE,
+    CYCLE_LENGTH_FIXED,
+    CYCLE_LENGTH_LEARNED,
     DEFAULT_GOAL,
     SYMPTOMS,
     ATTR_BBT,
@@ -37,6 +40,7 @@ _LOGGER = logging.getLogger(__name__)
 PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.CALENDAR]
 
 SERVICE_LOG_PERIOD_START = "log_period_start"
+SERVICE_REMOVE_PERIOD_START = "remove_period_start"
 SERVICE_UPDATE_SETTINGS = "update_settings"
 SERVICE_LOG_SYMPTOM = "log_symptom"
 SERVICE_LOG_BBT = "log_bbt"
@@ -86,14 +90,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if not last_start_val:
         last_start_val = entry.data.get(CONF_LAST_PERIOD_START)
         
-    if last_start_val:
+    if last_start_val and not cyclist_data.period_starts:
         if isinstance(last_start_val, str):
             last_start_date = date.fromisoformat(last_start_val)
         else:
             last_start_date = last_start_val
-        await cyclist_data.async_set_last_period_start(last_start_date)
+        await cyclist_data.async_add_period_start(last_start_date)
     
-    await cyclist_data.async_set_settings(cycle_length, period_duration, goal)
+    await cyclist_data.async_set_settings(
+        cycle_length, period_duration, goal, entry.options.get(CONF_CYCLE_LENGTH_MODE)
+    )
 
     hass.data[DOMAIN][entry.entry_id] = cyclist_data
 
@@ -109,7 +115,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 raise ValueError("Cannot log a period start in the future")
             
             data = _target_data(hass, call)
-            await data.async_set_last_period_start(log_date)
+            await data.async_add_period_start(log_date)
 
         hass.services.async_register(
             DOMAIN,
@@ -118,15 +124,26 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             schema=vol.Schema({vol.Optional("date"): cv.date, **TARGET_SCHEMA}),
         )
 
+    if not hass.services.has_service(DOMAIN, SERVICE_REMOVE_PERIOD_START):
+        async def handle_remove_period_start(call: ServiceCall) -> None:
+            await _target_data(hass, call).async_remove_period_start(call.data["date"])
+
+        hass.services.async_register(
+            DOMAIN,
+            SERVICE_REMOVE_PERIOD_START,
+            handle_remove_period_start,
+            schema=vol.Schema({vol.Required("date"): cv.date, **TARGET_SCHEMA}),
+        )
+
     if not hass.services.has_service(DOMAIN, SERVICE_UPDATE_SETTINGS):
         async def handle_update_settings(call: ServiceCall) -> None:
             data = _target_data(hass, call)
-            c_len = call.data.get("cycle_length", data.cycle_length)
+            c_len = call.data.get("cycle_length", data.configured_cycle_length)
             p_dur = call.data.get("period_duration", data.period_duration)
             goal_val = call.data.get("goal", data.goal)
             if c_len <= p_dur:
                 return
-            await data.async_set_settings(c_len, p_dur, goal_val)
+            await data.async_set_settings(c_len, p_dur, goal_val, call.data.get(CONF_CYCLE_LENGTH_MODE))
 
         hass.services.async_register(
             DOMAIN,
@@ -137,6 +154,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 vol.Optional("cycle_length"): vol.All(vol.Coerce(int), vol.Range(min=15, max=60)),
                 vol.Optional("period_duration"): vol.All(vol.Coerce(int), vol.Range(min=1, max=14)),
                 vol.Optional("goal"): vol.In(["track", "avoid", "plan"]),
+                vol.Optional(CONF_CYCLE_LENGTH_MODE): vol.In([CYCLE_LENGTH_FIXED, CYCLE_LENGTH_LEARNED]),
             }),
         )
 
@@ -217,6 +235,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     if not hass.data[DOMAIN]:
         hass.services.async_remove(DOMAIN, SERVICE_LOG_PERIOD_START)
+        hass.services.async_remove(DOMAIN, SERVICE_REMOVE_PERIOD_START)
         hass.services.async_remove(DOMAIN, SERVICE_UPDATE_SETTINGS)
         hass.services.async_remove(DOMAIN, SERVICE_LOG_SYMPTOM)
         hass.services.async_remove(DOMAIN, SERVICE_LOG_BBT)
@@ -240,6 +259,8 @@ async def update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
             last_start_date = date.fromisoformat(last_start_val)
         else:
             last_start_date = last_start_val
-        await cyclist_data.async_set_last_period_start(last_start_date)
+        await cyclist_data.async_add_period_start(last_start_date)
     
-    await cyclist_data.async_set_settings(cycle_length, period_duration, goal)
+    await cyclist_data.async_set_settings(
+        cycle_length, period_duration, goal, entry.options.get(CONF_CYCLE_LENGTH_MODE)
+    )

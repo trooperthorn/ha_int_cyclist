@@ -15,6 +15,24 @@ log_period_start:
       selector:
         date:
 
+remove_period_start:
+  name: Remove Period Start
+  description: Remove a logged period start from the history.
+  fields:
+    config_entry_id:
+      name: Person
+      description: "The Cyclist entry to update. Required when more than one is set up."
+      selector:
+        config_entry:
+          integration: cyclist
+    date:
+      name: Date
+      description: "The logged start to remove (YYYY-MM-DD)."
+      required: true
+      example: "2026-03-22"
+      selector:
+        date:
+
 update_settings:
   name: Update Settings
   description: Update cycle length, period duration, or primary goal.
@@ -56,6 +74,17 @@ update_settings:
               value: avoid
             - label: Plan Pregnancy
               value: plan
+    cycle_length_mode:
+      name: Cycle Length Mode
+      description: "Use the fixed cycle length, or learn it from the logged period starts."
+      example: "learned"
+      selector:
+        select:
+          options:
+            - label: Fixed
+              value: fixed
+            - label: Learned from history
+              value: learned
 
 log_symptom:
   name: Log Symptom

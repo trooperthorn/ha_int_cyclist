@@ -8,7 +8,15 @@ from datetime import date, datetime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
-from .const import STORAGE_KEY, STORAGE_VERSION, DOMAIN, GOAL_TRACK
+from .const import (
+    CYCLE_LENGTH_FIXED,
+    CYCLE_LENGTH_LEARNED,
+    GOAL_TRACK,
+    STORAGE_KEY,
+    STORAGE_MINOR_VERSION,
+    STORAGE_VERSION,
+)
+from .cycle_math import learned_cycle_length
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -16,13 +24,30 @@ class CyclistSettings(TypedDict):
     cycle_length: int
     period_duration: int
     goal: str
+    cycle_length_mode: str
 
 class CyclistStorageData(TypedDict):
     version: int
+    # Kept equal to the newest of period_starts so older releases still read it.
     last_period_start: str | None
+    period_starts: list[str]
     settings: CyclistSettings
     symptoms: dict[str, str] # symptom_name -> iso_timestamp
     daily_logs: dict[str, dict[str, Any]] # date_str -> {bbt, cm, lh}
+
+class CyclistStore(Store):
+    """Store that migrates older Cyclist data."""
+
+    async def _async_migrate_func(
+        self, old_major_version: int, old_minor_version: int, old_data: dict[str, Any]
+    ) -> dict[str, Any]:
+        """1.1 to 1.2: seed the period start history from the single start."""
+        if old_minor_version < 2:
+            last = old_data.get("last_period_start")
+            old_data["period_starts"] = [last] if last else []
+            old_data.setdefault("settings", {})["cycle_length_mode"] = CYCLE_LENGTH_FIXED
+        return old_data
+
 
 class CyclistData:
     """Manages Cyclist data."""
@@ -31,7 +56,9 @@ class CyclistData:
         """Initialize."""
         self.hass = hass
         # Unique storage key per instance
-        self.store = Store(hass, STORAGE_VERSION, f"{STORAGE_KEY}_{entry_id}")
+        self.store = CyclistStore(
+            hass, STORAGE_VERSION, f"{STORAGE_KEY}_{entry_id}", minor_version=STORAGE_MINOR_VERSION
+        )
         self.data: CyclistStorageData | None = None
         self._listeners: list[callable] = []
 
@@ -42,10 +69,12 @@ class CyclistData:
             self.data = {
                 "version": STORAGE_VERSION,
                 "last_period_start": None,
+                "period_starts": [],
                 "settings": {
                     "cycle_length": 28,
                     "period_duration": 5,
                     "goal": GOAL_TRACK,
+                    "cycle_length_mode": CYCLE_LENGTH_FIXED,
                 },
                 "symptoms": {},
                 "daily_logs": {}
@@ -88,9 +117,31 @@ class CyclistData:
         return None
 
     @property
-    def cycle_length(self) -> int:
-        """Get cycle length."""
+    def period_starts(self) -> list[str]:
+        """Logged period starts, oldest first."""
+        return list(self.data.get("period_starts", [])) if self.data else []
+
+    @property
+    def configured_cycle_length(self) -> int:
+        """Cycle length set by the user."""
         return self.data["settings"]["cycle_length"] if self.data else 28
+
+    @property
+    def cycle_length_mode(self) -> str:
+        """Whether the cycle length is fixed or learned from history."""
+        return self.data["settings"].get("cycle_length_mode", CYCLE_LENGTH_FIXED) if self.data else CYCLE_LENGTH_FIXED
+
+    @property
+    def learned_cycle_length(self) -> int | None:
+        """Cycle length learned from the period start history, if any."""
+        return learned_cycle_length(self.period_starts)
+
+    @property
+    def cycle_length(self) -> int:
+        """Cycle length used for predictions."""
+        if self.cycle_length_mode == CYCLE_LENGTH_LEARNED and (learned := self.learned_cycle_length):
+            return learned
+        return self.configured_cycle_length
 
     @property
     def period_duration(self) -> int:
@@ -107,19 +158,33 @@ class CyclistData:
         """Get logged symptoms."""
         return self.data.get("symptoms", {}) if self.data else {}
 
-    async def async_set_last_period_start(self, new_date: date) -> None:
-        """Set last period start date."""
+    def _set_period_starts(self, starts: set[str]) -> None:
+        self.data["period_starts"] = sorted(starts)
+        self.data["last_period_start"] = self.data["period_starts"][-1] if starts else None
+
+    async def async_add_period_start(self, new_date: date) -> None:
+        """Add a period start to the history."""
         if self.data:
-            self.data["last_period_start"] = new_date.isoformat()
+            self._set_period_starts(set(self.period_starts) | {new_date.isoformat()})
             await self.async_save()
 
-    async def async_set_settings(self, cycle_length: int, period_duration: int, goal: str | None = None) -> None:
+    async def async_remove_period_start(self, old_date: date) -> None:
+        """Remove a period start from the history."""
+        if self.data:
+            self._set_period_starts(set(self.period_starts) - {old_date.isoformat()})
+            await self.async_save()
+
+    async def async_set_settings(
+        self, cycle_length: int, period_duration: int, goal: str | None = None, cycle_length_mode: str | None = None
+    ) -> None:
         """Set settings."""
         if self.data:
             self.data["settings"]["cycle_length"] = cycle_length
             self.data["settings"]["period_duration"] = period_duration
             if goal:
                 self.data["settings"]["goal"] = goal
+            if cycle_length_mode:
+                self.data["settings"]["cycle_length_mode"] = cycle_length_mode
             await self.async_save()
 
     async def async_log_symptom(self, symptom: str) -> None:

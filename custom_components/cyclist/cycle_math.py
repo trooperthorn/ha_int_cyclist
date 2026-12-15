@@ -243,3 +243,25 @@ def get_ovulation_confirmation(last_period_start: date, daily_logs: dict[str, di
         "peak_day": peak_day,
         "methods": methods
     }
+
+
+def group_period_starts(starts: list[str]) -> list[str]:
+    """Sort ISO start dates and merge any within two days of the previous one."""
+    grouped: list[str] = []
+    previous: date | None = None
+    for iso in sorted(set(starts)):
+        current = date.fromisoformat(iso)
+        if previous is None or (current - previous).days > 2:
+            grouped.append(iso)
+        previous = current
+    return grouped
+
+
+def learned_cycle_length(starts: list[str]) -> int | None:
+    """Mean of the last four plausible (10 to 80 day) intervals, or None."""
+    grouped = [date.fromisoformat(d) for d in group_period_starts(starts)]
+    intervals = [(b - a).days for a, b in zip(grouped, grouped[1:])]
+    intervals = [i for i in intervals if 10 < i < 80][-4:]
+    if not intervals:
+        return None
+    return round(sum(intervals) / len(intervals))

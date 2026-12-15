@@ -211,3 +211,28 @@ def test_detect_bbt_shift_celsius():
 def test_detect_bbt_shift_small_fahrenheit_rise_ignored():
     temps = [97.0] * 6 + [97.1, 97.1, 97.1]
     assert detect_bbt_shift(temps) is None
+
+
+def test_group_period_starts_merges_close_days():
+    from custom_components.cyclist.cycle_math import group_period_starts
+    starts = ["2026-10-01", "2026-10-02", "2026-10-29", "2026-11-27", "2026-11-29"]
+    assert group_period_starts(starts) == ["2026-10-01", "2026-10-29", "2026-11-27"]
+
+
+def test_learned_cycle_length_uses_last_four_intervals():
+    from custom_components.cyclist.cycle_math import learned_cycle_length
+    # Intervals 40, 30, 30, 26, 30: only the last four count -> mean 29.
+    starts = ["2026-04-01", "2026-05-11", "2026-06-10", "2026-07-10", "2026-08-05", "2026-09-04"]
+    assert learned_cycle_length(starts) == 29
+
+
+def test_learned_cycle_length_ignores_implausible_gaps():
+    from custom_components.cyclist.cycle_math import learned_cycle_length
+    # 100 days is outside 10..80 and is dropped.
+    assert learned_cycle_length(["2026-01-01", "2026-04-11", "2026-05-11"]) == 30
+
+
+def test_learned_cycle_length_needs_two_cycles():
+    from custom_components.cyclist.cycle_math import learned_cycle_length
+    assert learned_cycle_length(["2026-01-01"]) is None
+    assert learned_cycle_length([]) is None
